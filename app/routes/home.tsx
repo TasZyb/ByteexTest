@@ -91,7 +91,20 @@ export async function loader() {
       }
     }
   `,
-  });
+  }).then(
+    (data) => ({ productsData: data, productsError: null }),
+    (error: unknown) => {
+      console.warn("Shopify products fallback:", error);
+
+      return {
+        productsData: { products: { nodes: [] } },
+        productsError:
+          error instanceof Error
+            ? error.message
+            : "Products could not be loaded from Shopify",
+      };
+    }
+  );
 
   const reviewsPromise = getReviews().then(
     (reviews) => ({ reviews, reviewsError: null }),
@@ -105,7 +118,7 @@ export async function loader() {
   );
   const landingContentPromise = getLandingContent();
 
-  const [productsData, reviewsData, landingContent] = await Promise.all([
+  const [productResult, reviewsData, landingContent] = await Promise.all([
     productsPromise,
     reviewsPromise,
     landingContentPromise,
@@ -113,8 +126,9 @@ export async function loader() {
 
   return {
     landingContent,
-      products: productsData.products.nodes,
-      product: productsData.products.nodes[0] ?? null,
+    products: productResult.productsData.products.nodes,
+    product: productResult.productsData.products.nodes[0] ?? null,
+    productsError: productResult.productsError,
     ...reviewsData,
   };
 }
